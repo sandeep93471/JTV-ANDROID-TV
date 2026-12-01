@@ -100,6 +100,25 @@ object ZeeRepository {
         "zeezesthd" to ZeeChannelMeta(2757, "Zee Zest HD", "Lifestyle", "English"),
         "zeethirai" to ZeeChannelMeta(2256, "Zee Thirai", "Movies", "Tamil", 922),
         "zeethiraihd" to ZeeChannelMeta(3051, "Zee Thirai HD", "Movies", "Tamil", 923),
+        // Regional Zee channels Jio removed; the cookie service still mints their tokens, so they
+        // auto-appear with correct names/languages the moment a playlist carries them again.
+        "zeetelugu" to ZeeChannelMeta(638, "Zee Telugu", "Entertainment", "Telugu", 861),
+        "zeeteluguhd" to ZeeChannelMeta(1354, "Zee Telugu HD", "Entertainment", "Telugu", 862),
+        "zeecinemalu" to ZeeChannelMeta(413, "Zee Cinemalu", "Movies", "Telugu", 864),
+        "zeecinemaluhd" to ZeeChannelMeta(1363, "Zee Cinemalu HD", "Movies", "Telugu", 865),
+        "zeekannada" to ZeeChannelMeta(689, "Zee Kannada", "Entertainment", "Kannada", 901),
+        "zeekannahd" to ZeeChannelMeta(1362, "Zee Kannada HD", "Entertainment", "Kannada", 902),
+        "zeekannadahd" to ZeeChannelMeta(1362, "Zee Kannada HD", "Entertainment", "Kannada", 902),
+        "zeebangla" to ZeeChannelMeta(625, "Zee Bangla", "Entertainment", "Bengali", 821),
+        "zeebanglahd" to ZeeChannelMeta(1977, "Zee Bangla HD", "Entertainment", "Bengali", 822),
+        "zeetamil" to ZeeChannelMeta(628, "Zee Tamil", "Entertainment", "Tamil", 921),
+        "zeetamilhd" to ZeeChannelMeta(1356, "Zee Tamil HD", "Entertainment", "Tamil", 922),
+        "zeekeralam" to ZeeChannelMeta(1641, "Zee Keralam HD", "Entertainment", "Malayalam"),
+        "zeekeralamhd" to ZeeChannelMeta(1641, "Zee Keralam HD", "Entertainment", "Malayalam"),
+        "zeecafehd" to ZeeChannelMeta(1319, "Zee Cafe HD", "Entertainment", "English", 117),
+        "zeeanmol" to ZeeChannelMeta(473, "Zee Anmol", "Entertainment", "Hindi"),
+        "zeeanmolcinema" to ZeeChannelMeta(415, "Zee Anmol Cinema", "Movies", "Hindi"),
+        "zeeanmolcinema2" to ZeeChannelMeta(2761, "Zee Anmol Cinema 2", "Movies", "Hindi"),
 
         // Star Sports Channels
         "starsportsselect1hd" to ZeeChannelMeta(460, "Star Sports Select 1 HD", "Sports", "English", 410),

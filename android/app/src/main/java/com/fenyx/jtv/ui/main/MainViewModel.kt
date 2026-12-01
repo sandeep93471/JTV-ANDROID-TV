@@ -85,6 +85,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         com.fenyx.jtv.data.ChannelLanguage.channelSupportedLanguages(ch, variantLanguages(ch.id))
             .map { it.ifBlank { "Other" } }.toSet()
 
+    /**
+     * Languages the home filter counts a channel under: its own catalog language plus collapsed
+     * per-language feeds. Deliberately NOT in-stream multi-audio — a Hindi/English feed that also
+     * ships a Telugu audio track is not a "Telugu channel" to anyone scanning the filtered list.
+     */
+    private fun filterLangs(ch: Channel): Set<String> =
+        (listOf(ch.language) + variantLanguages(ch.id)).map { it.ifBlank { "Other" } }.toSet()
+
     private val _channels = MutableStateFlow<List<Channel>>(emptyList())
     val channels: StateFlow<List<Channel>> = _channels.asStateFlow()
 
@@ -203,7 +211,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // variant feeds, mirroring channelSupportedLanguages semantics elsewhere).
                 val counts = mutableMapOf<String, Int>()
                 display.forEach { ch ->
-                    supportedLangs(ch).forEach { counts[it] = (counts[it] ?: 0) + 1 }
+                    filterLangs(ch).forEach { counts[it] = (counts[it] ?: 0) + 1 }
                 }
                 _languagesWithCounts.value = counts
                 // A persisted language with no channels left (list changed / now hidden) resets to All.
@@ -314,7 +322,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // The language filter composes with every group (Favourites, Recent, genres, All): a channel
         // stays when any of its supported languages — incl. collapsed variant feeds — matches.
         fun byLang(list: List<Channel>): List<Channel> = if (lang == null) list else list.filter { ch ->
-            supportedLangs(ch).contains(lang)
+            filterLangs(ch).contains(lang)
         }
         if (group == GROUP_RECENT) {
             val byId = all.associateBy { it.id }

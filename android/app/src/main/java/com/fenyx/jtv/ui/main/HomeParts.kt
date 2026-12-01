@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,10 +27,19 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +56,8 @@ import com.fenyx.jtv.theme.Jtv
 import com.fenyx.jtv.ui.components.ChannelPlate
 import com.fenyx.jtv.ui.components.JtvClickable
 import com.fenyx.jtv.ui.components.JtvProgress
+import com.fenyx.jtv.ui.components.closeOnOutsideTap
+import com.fenyx.jtv.ui.components.keepTapsInside
 import com.fenyx.jtv.ui.components.numberStyle
 import com.fenyx.jtv.ui.components.progress
 import com.fenyx.jtv.ui.components.textStyle
@@ -213,6 +225,110 @@ fun HeaderAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageV
             Box(Modifier.width(8.dp))
             Text(label, style = textStyle(16.sp, FontWeight.SemiBold), color = if (focused) c.invTx else c.tx, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/**
+ * A dropdown-style filter trigger ("Category  All channels ▾"). Selection happens on OK inside
+ * [FilterPickerDialog] — nothing is picked on focus alone, so scrolling past never changes a filter.
+ */
+@Composable
+fun FilterSelector(
+    label: String,
+    value: String,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 44.dp,
+    fontSize: TextUnit = 15.sp,
+) {
+    val c = Jtv.colors
+    JtvClickable(
+        onClick = onOpen,
+        modifier = modifier.fillMaxWidth().height(height),
+        container = c.s1,
+    ) { focused ->
+        Row(
+            Modifier.padding(horizontal = 12.dp).align(Alignment.CenterStart),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label, style = textStyle(fontSize * 0.85f), color = if (focused) c.invTx.copy(alpha = 0.75f) else c.t3,
+                maxLines = 1,
+            )
+            Text(
+                value, style = textStyle(fontSize, FontWeight.SemiBold),
+                color = if (focused) c.invTx else c.tx, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 8.dp),
+            )
+            Text("▾", style = textStyle(fontSize), color = if (focused) c.invTx else c.t3, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * The list a [FilterSelector] opens: every option with its channel count, focused on the current
+ * pick and scrolled so it's visible. OK selects and closes; Back / outside tap just closes.
+ */
+@Composable
+fun FilterPickerDialog(
+    title: String,
+    entries: List<Pair<String, Int>>,
+    selected: Int,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = Jtv.colors
+    val initialFocus = remember { FocusRequester() }
+    // Focus lands on the current pick (a frame later so the row exists first).
+    LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { }; runCatching { initialFocus.requestFocus() } }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier.fillMaxSize().ignoreHeldOk().then(if (Jtv.isTv) Modifier else Modifier.closeOnOutsideTap(onDismiss)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                Modifier.then(if (Jtv.isTv) Modifier else Modifier.keepTapsInside())
+                    .width(if (Jtv.isTv) 340.dp else 300.dp)
+                    .heightIn(max = 480.dp)
+                    .background(c.s1, RoundedCornerShape(10.dp))
+                    .padding(vertical = 14.dp),
+            ) {
+                Text(
+                    title, style = textStyle(17.sp, FontWeight.Bold), color = c.tx,
+                    modifier = Modifier.padding(start = 18.dp, bottom = 8.dp),
+                )
+                LazyColumn(
+                    state = rememberLazyListState(initialFirstVisibleItemIndex = (selected - 2).coerceAtLeast(0)),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    items(entries.size) { i ->
+                        val (label, count) = entries[i]
+                        JtvClickable(
+                            onClick = { onPick(i); onDismiss() },
+                            modifier = Modifier.fillMaxWidth().height(if (Jtv.isTv) 44.dp else 50.dp)
+                                .then(if (i == selected) Modifier.focusRequester(initialFocus) else Modifier),
+                        ) { focused ->
+                            Row(
+                                Modifier.padding(horizontal = 18.dp).align(Alignment.CenterStart),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    label, style = textStyle(16.sp, if (i == selected || focused) FontWeight.SemiBold else FontWeight.Normal),
+                                    color = if (focused) c.invTx else if (i == selected) c.tx else c.t2, maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    count.toString(), style = textStyle(13.sp),
+                                    color = if (focused) c.invTx.copy(alpha = 0.7f) else c.t3, maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -32,6 +32,10 @@
     <string name="home_cat_all">All</string>
     <string name="home_languages">Languages</string>
     <string name="home_lang_all">All languages</string>
+    <string name="home_filter_category">Category</string>
+    <string name="home_filter_language">Language</string>
+    <string name="home_filter_pick_category">Pick a category</string>
+    <string name="home_filter_pick_language">Pick a language</string>
     <string name="home_header_line">%1$s · %2$s</string>
     <string name="home_moving">Moving %1$s · %2$d of %3$d</string>
     <string name="home_loading_channels">Loading channels…</string>

@@ -452,7 +452,7 @@ fun MainScreen(
                     categories = categories, selected = group, count = shown.size, simple = simple,
                     languages = langList, selectedLang = selectedLang,
                     onSelectLang = { viewModel.setSelectedLanguage(it) },
-                    onSelect = { viewModel.setSelectedGroup(it) }, selectOnFocus = Jtv.isTv && movingId == null,
+                    onSelect = { viewModel.setSelectedGroup(it) },
                     onSearch = onSearchClick, onGuide = onGuideClick, onSettings = onSettingsClick,
                     movingName = movingId?.let { id -> shown.firstOrNull { it.id == id }?.name },
                     movingPos = movingId?.let { id -> shown.indexOfFirst { it.id == id } + 1 } ?: 0, total = shown.size,
@@ -540,7 +540,6 @@ private fun WideHome(
     selectedLang: String?,
     onSelectLang: (String?) -> Unit,
     onSelect: (String) -> Unit,
-    selectOnFocus: Boolean,
     onSearch: () -> Unit,
     onGuide: () -> Unit,
     onSettings: () -> Unit,
@@ -583,59 +582,27 @@ private fun WideHome(
             JtvClock(now)
         }
         Spacer(Modifier.height(14.dp))
-        // Favourites arrive after the channel list; without this the column keeps "All" pinned at the
-        // top (key-based scroll anchoring) and the selected category can sit hidden above the fold.
-        val catState = rememberLazyListState()
-        val selIndex = categories.indexOfFirst { it.key == selected }
-        LaunchedEffect(categories.size, selIndex) {
-            val vis = catState.layoutInfo.visibleItemsInfo
-            if (selIndex >= 0 && (vis.isEmpty() || selIndex <= vis.first().index || selIndex >= vis.last().index)) {
-                catState.scrollToItem((selIndex - 2).coerceAtLeast(0))
-            }
-        }
+        // Filters are dropdown pickers (Category + Language): selection happens on OK inside the
+        // dialog, so scrolling the sidebar never changes a filter by accident.
+        var picker by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
         Row(Modifier.weight(1f)) {
           if (!simple) {
-            LazyColumn(
-                state = catState,
+            Column(
                 modifier = Modifier.width(if (tv) 190.dp else 210.dp).fillMaxHeight().focusRestorer().focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(categories, key = { it.key }) { cat ->
-                    CategoryRow(
-                        cat.label, cat.count, cat.key == selected, onClick = { onSelect(cat.key) },
-                        modifier = if (selectOnFocus) Modifier.onFocusChanged { if (it.isFocused && cat.key != selected) onSelect(cat.key) } else Modifier,
-                        height = if (tv) 36.dp else 48.dp, fontSize = if (tv) 15.sp else 16.sp,
-                    )
-                }
-                // Languages: second filter axis, composes with the genre above ("Telugu · Sports").
-                // Show when there's a choice — or whenever a filter is active (never strand the only
-                // way to clear it, e.g. after hiding the rest in Settings → Channel Languages).
-                if (languages.size > 1 || (languages.isNotEmpty() && selectedLang != null)) {
-                    item(key = "__LANG_HEADER__") {
-                        Text(
-                            stringResource(R.string.home_languages),
-                            style = textStyle(if (tv) 12.sp else 13.sp, FontWeight.SemiBold),
-                            color = c.t3, modifier = Modifier.padding(start = 12.dp, top = 14.dp, bottom = 4.dp),
-                        )
-                    }
-                    item(key = "__LANG_ALL__") {
-                        CategoryRow(
-                            stringResource(R.string.home_lang_all),
-                            categories.firstOrNull { it.key == MainViewModel.GROUP_ALL }?.count ?: count, selectedLang == null,
-                            onClick = { onSelectLang(null) },
-                            modifier = if (selectOnFocus) Modifier.onFocusChanged { if (it.isFocused && selectedLang != null) onSelectLang(null) } else Modifier,
-                            height = if (tv) 36.dp else 48.dp, fontSize = if (tv) 15.sp else 16.sp,
-                        )
-                    }
-                    items(languages, key = { "__LANG_${it.key}" }) { (lang, langCount) ->
-                        CategoryRow(
-                            lang, langCount, lang == selectedLang,
-                            onClick = { onSelectLang(if (lang == selectedLang) null else lang) },
-                            modifier = if (selectOnFocus) Modifier.onFocusChanged { if (it.isFocused && lang != selectedLang) onSelectLang(lang) } else Modifier,
-                            height = if (tv) 36.dp else 48.dp, fontSize = if (tv) 15.sp else 16.sp,
-                        )
-                    }
-                }
+                FilterSelector(
+                    stringResource(R.string.home_filter_category),
+                    categories.firstOrNull { it.key == selected }?.label ?: stringResource(R.string.home_cat_all_channels),
+                    onOpen = { picker = 0 },
+                    height = if (tv) 40.dp else 48.dp, fontSize = if (tv) 15.sp else 16.sp,
+                )
+                FilterSelector(
+                    stringResource(R.string.home_filter_language),
+                    selectedLang ?: stringResource(R.string.home_lang_all),
+                    onOpen = { picker = 1 },
+                    height = if (tv) 40.dp else 48.dp, fontSize = if (tv) 15.sp else 16.sp,
+                )
             }
             Spacer(Modifier.width(20.dp))
           }
@@ -670,6 +637,26 @@ private fun WideHome(
                 )
             )
         }
+        when (picker) {
+            0 -> FilterPickerDialog(
+                title = stringResource(R.string.home_filter_pick_category),
+                entries = categories.map { it.label to it.count },
+                selected = categories.indexOfFirst { it.key == selected },
+                onPick = { onSelect(categories[it].key) },
+                onDismiss = { picker = -1 },
+            )
+            1 -> {
+                val langEntries = listOf(stringResource(R.string.home_lang_all) to (categories.firstOrNull { it.key == MainViewModel.GROUP_ALL }?.count ?: count)) +
+                    languages.map { it.key to it.value }
+                FilterPickerDialog(
+                    title = stringResource(R.string.home_filter_pick_language),
+                    entries = langEntries,
+                    selected = if (selectedLang == null) 0 else languages.indexOfFirst { it.key == selectedLang } + 1,
+                    onPick = { i -> onSelectLang(if (i == 0) null else languages[i - 1].key) },
+                    onDismiss = { picker = -1 },
+                )
+            }
+        }
     }
 }
 
@@ -692,10 +679,8 @@ private fun PhoneHome(
 ) {
     val c = Jtv.colors
     val now = LocalNow.current
-    val chipState = rememberLazyListState()
-    // Chips that appear later (Favourites, Recent) must not leave the row scrolled mid-chip.
-    val selChip = categories.indexOfFirst { it.key == selected }
-    LaunchedEffect(categories.size, selChip) { if (selChip >= 0) chipState.scrollToItem(if (selChip <= 3) 0 else selChip - 1) }
+    // Filters are dropdown pickers (Category + Language): selection happens on OK inside the dialog.
+    var picker by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
     Column(Modifier.fillMaxSize()) {
         // Compact header: the status bar already shows the time on phones.
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -705,30 +690,46 @@ private fun PhoneHome(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (!simple) ViewToggle(grid, onViewSelect) else SimpleToggle(categories, selected, onSelect)
         }
-        if (!simple) LazyRow(
-            state = chipState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        if (!simple) Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(categories, key = { it.key }) { cat ->
-                CategoryChip(if (cat.key == MainViewModel.GROUP_ALL) stringResource(R.string.home_cat_all) else cat.label, cat.count, cat.key == selected) { onSelect(cat.key) }
-            }
-        }
-        // Language chips compose with the genre chips above ("Telugu" + "Sports" = Telugu sports).
-        // Same escape clause as the TV sidebar: keep the row visible while a filter is on.
-        if (!simple && (languages.size > 1 || (languages.isNotEmpty() && selectedLang != null))) LazyRow(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item(key = "__LANG_ALL__") {
-                CategoryChip(stringResource(R.string.home_lang_all),
-                    categories.firstOrNull { it.key == MainViewModel.GROUP_ALL }?.count ?: count, selectedLang == null) { onSelectLang(null) }
-            }
-            items(languages, key = { "__LANG_${it.key}" }) { (lang, langCount) ->
-                CategoryChip(lang, langCount, lang == selectedLang) { onSelectLang(if (lang == selectedLang) null else lang) }
-            }
+            FilterSelector(
+                stringResource(R.string.home_filter_category),
+                categories.firstOrNull { it.key == selected }?.let {
+                    if (it.key == MainViewModel.GROUP_ALL) stringResource(R.string.home_cat_all) else it.label
+                } ?: stringResource(R.string.home_cat_all),
+                onOpen = { picker = 0 },
+                modifier = Modifier.weight(1f), height = 40.dp,
+            )
+            FilterSelector(
+                stringResource(R.string.home_filter_language),
+                selectedLang ?: stringResource(R.string.home_lang_all),
+                onOpen = { picker = 1 },
+                modifier = Modifier.weight(1f), height = 40.dp,
+            )
         }
         Box(Modifier.weight(1f).padding(horizontal = 6.dp)) { list() }
+        when (picker) {
+            0 -> FilterPickerDialog(
+                title = stringResource(R.string.home_filter_pick_category),
+                entries = categories.map { (if (it.key == MainViewModel.GROUP_ALL) stringResource(R.string.home_cat_all) else it.label) to it.count },
+                selected = categories.indexOfFirst { it.key == selected },
+                onPick = { onSelect(categories[it].key) },
+                onDismiss = { picker = -1 },
+            )
+            1 -> {
+                val langEntries = listOf(stringResource(R.string.home_lang_all) to (categories.firstOrNull { it.key == MainViewModel.GROUP_ALL }?.count ?: count)) +
+                    languages.map { it.key to it.value }
+                FilterPickerDialog(
+                    title = stringResource(R.string.home_filter_pick_language),
+                    entries = langEntries,
+                    selected = if (selectedLang == null) 0 else languages.indexOfFirst { it.key == selectedLang } + 1,
+                    onPick = { i -> onSelectLang(if (i == 0) null else languages[i - 1].key) },
+                    onDismiss = { picker = -1 },
+                )
+            }
+        }
     }
 }
 

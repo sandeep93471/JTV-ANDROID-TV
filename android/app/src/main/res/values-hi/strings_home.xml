@@ -28,6 +28,10 @@
     <string name="home_cat_all">सभी</string>
     <string name="home_languages">भाषाएं</string>
     <string name="home_lang_all">सभी भाषाएं</string>
+    <string name="home_filter_category">श्रेणी</string>
+    <string name="home_filter_language">भाषा</string>
+    <string name="home_filter_pick_category">श्रेणी चुनें</string>
+    <string name="home_filter_pick_language">भाषा चुनें</string>
     <string name="home_header_line">%1$s · %2$s</string>
     <string name="home_moving">%1$s खिसका रहे हैं · %3$d में से %2$d</string>
     <string name="home_loading_channels">चैनल लोड हो रहे हैं…</string>
